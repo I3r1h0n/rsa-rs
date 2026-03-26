@@ -48,12 +48,20 @@ impl RsaPublicKey {
 // Key generation
 
 /// Generate an RSA key pair of the given bit size
-pub fn generate_rsa_keypair(key_size_bits: usize) -> (RsaPrivateKey, RsaPublicKey) {
+pub fn generate_rsa_keypair(key_size_bits: usize, verbose: bool) -> (RsaPrivateKey, RsaPublicKey) {
     let mut rng = rand::thread_rng();
     let half = key_size_bits / 2;
     let e = BigUint::from(65537u32);
 
+    if verbose {
+        info!("Key size: {} bits ({}-bit primes)", key_size_bits, half);
+        info!("Public exponent e = {}", e);
+    }
+
+    let mut attempt = 0u32;
+
     loop {
+        attempt += 1;
         let p = generate_prime(&mut rng, half);
         let q = generate_prime(&mut rng, half);
         if p == q {
@@ -77,6 +85,18 @@ pub fn generate_rsa_keypair(key_size_bits: usize) -> (RsaPrivateKey, RsaPublicKe
         let dp = &d % &p1;
         let dq = &d % &q1;
         let qi = mod_inverse(&q, &p).expect("q and p must be coprime");
+
+        if verbose {
+            info!("Found valid key pair on attempt {}", attempt);
+            info!("  p  ({} bits) = {}", p.bits(), p);
+            info!("  q  ({} bits) = {}", q.bits(), q);
+            info!("  n  ({} bits) = {}", n.bits(), n);
+            info!("  phi(n) = {}", phi);
+            info!("  d  = {}", d);
+            info!("  dp = d mod (p-1) = {}", dp);
+            info!("  dq = d mod (q-1) = {}", dq);
+            info!("  qi = q^(-1) mod p = {}", qi);
+        }
 
         let priv_key = RsaPrivateKey {
             n: n.clone(),

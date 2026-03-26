@@ -30,7 +30,7 @@ struct Cli {
     #[arg(long, conflicts_with_all = ["encrypt", "decrypt"])]
     keygen: Option<String>,
 
-    /// Key size in bits for key generation (default: 2048)
+    /// Key size in bits for key generation
     #[arg(long, default_value_t = 2048)]
     bits: usize,
 
@@ -46,7 +46,7 @@ struct Cli {
     #[arg(long, conflicts_with_all = ["bytes", "file"])]
     string: Option<String>,
 
-    /// Input as hex bytes (e.g. "48656c6c6f" or "\x48\x65\x6c\x6c\x6f")
+    /// Input as hex bytes
     #[arg(long, conflicts_with_all = ["string", "file"])]
     bytes: Option<String>,
 
@@ -80,7 +80,7 @@ fn main() {
         }
 
         info!("Generating {}-bit RSA key pair...", bits);
-        let (priv_key, pub_key) = generate_rsa_keypair(bits);
+        let (priv_key, pub_key) = generate_rsa_keypair(bits, cli.verbose);
 
         let priv_path = format!("{}.pem", name);
         let pub_path = format!("{}.pub.pem", name);
@@ -159,7 +159,7 @@ fn main() {
         }
 
         info!("Encrypting {} byte(s)...", input.len());
-        rsa_encrypt(&input, &pub_key)
+        rsa_encrypt(&input, &pub_key, cli.verbose)
     } else {
         // Load private key
         let priv_key = match load_private_key_pem(&key_path) {
@@ -177,7 +177,7 @@ fn main() {
         }
 
         info!("Decrypting {} byte(s)...", input.len());
-        match rsa_decrypt(&input, &priv_key) {
+        match rsa_decrypt(&input, &priv_key, cli.verbose) {
             Some(data) => data,
             None => {
                 error!("Decryption failed (invalid padding or corrupt data)");
@@ -186,9 +186,7 @@ fn main() {
         }
     };
 
-    // -----------------------------------------------------------------------
     // Output
-    // -----------------------------------------------------------------------
     if let Some(path) = &cli.file_out {
         match std::fs::write(path, &result) {
             Ok(_) => info!("Output written to '{}' ({} bytes)", path, result.len()),
