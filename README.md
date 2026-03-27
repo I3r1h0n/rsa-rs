@@ -28,17 +28,17 @@ Options:
 
 Bellow is the example commands. Key generation:
 ```shell
-cargo run -- --keygen testkey --bits 2048
+rsa-rs.exe --keygen testkey --bits 2048
 ```
 
 String encryption:
 ```shell
-cargo run -- --encrypt --key testkey.pub.pem --string "Secret line from Epstein files" --file-out encrypted.bin
+rsa-rs.exe --encrypt --key testkey.pub.pem --string "Secret line from Epstein files" --file-out encrypted.bin
 ```
 
 File decryption:
 ```shell
-cargo run -- --decrypt --key testkey.pem --file encrypted.bin
+rsa-rs.exe --decrypt --key testkey.pem --file encrypted.bin
 ```
 
 ## RSA details
