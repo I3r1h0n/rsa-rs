@@ -68,6 +68,20 @@ pub fn generate_rsa_keypair(key_size_bits: usize, verbose: bool) -> (RsaPrivateK
             continue;
         }
 
+        // Reject close primes
+        let diff = if p > q {
+            &p - &q
+        } else {
+            &q - &p
+        };
+        let min_distance = BigUint::one() << (half / 2);
+        if diff < min_distance {
+            if verbose {
+                info!("Rejected: primes too close (|p-q| < 2^{})", half / 2);
+            }
+            continue;
+        }
+
         let n = &p * &q;
         if n.bits() as usize != key_size_bits {
             continue; // ensure exact bit length
@@ -122,10 +136,54 @@ fn generate_prime<R: Rng>(rng: &mut R, bits: usize) -> BigUint {
         candidate.set_bit(bits as u64 - 1, true); // set high bit
         candidate.set_bit(0, true); // make odd
 
+        // Reject Mersenne numbers
+        if is_mersenne_number(&candidate) {
+            continue;
+        }
+
+        // Reject Fermat numbers
+        if is_fermat_number(&candidate) {
+            continue;
+        }
+
         if is_probably_prime(&candidate, 20) {
             return candidate;
         }
     }
+}
+
+/// Check if n is a Mersenne number (2^k - 1 for some k).
+fn is_mersenne_number(n: &BigUint) -> bool {
+    let n_plus_1 = n + BigUint::one();
+    
+    // A power of two has exactly one bit set: (x & (x-1)) == 0
+    
+    // For BigUint, we check that n+1 has exactly one bit set
+    n_plus_1.bits() > 0 && n_plus_1.trailing_zeros().map_or(false, |tz| tz as u64 == n_plus_1.bits() - 1)
+}
+
+/// Check if n is a Fermat number (2^(2^k) + 1 for some k).
+fn is_fermat_number(n: &BigUint) -> bool {
+    if *n < BigUint::from(3u32) {
+        return false;
+    }
+    let n_minus_1 = n - BigUint::one();
+    // n-1 must be a power of two
+    let bits = n_minus_1.bits();
+    if bits == 0 {
+        return false;
+    }
+    let tz = match n_minus_1.trailing_zeros() {
+        Some(tz) => tz as u64,
+        None => return false,
+    };
+    if tz != bits - 1 {
+        return false; // not a power of two
+    }
+
+    // bits-1 == log2(n-1)
+    let exp = bits - 1;
+    exp > 0 && (exp & (exp - 1)) == 0
 }
 
 fn is_probably_prime(n: &BigUint, rounds: u32) -> bool {
